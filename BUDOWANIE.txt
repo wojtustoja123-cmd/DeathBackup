@@ -1,0 +1,3 @@
+Opcja A (lokalnie): JDK 21 + Maven -> w tym folderze: mvn clean package -> target/DeathBackup-1.0.0.jar
+Opcja B (bez instalowania): wrzuc caly folder na GitHub (nowe repo), wejdz w Actions -> Build -> Run workflow,
+a po zakonczeniu pobierz plik DeathBackup-jar z sekcji Artifacts.

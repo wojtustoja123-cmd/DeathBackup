@@ -1,0 +1,14 @@
+name: DeathBackup
+version: '${project.version}'
+main: pl.backup.deathbackup.DeathBackupPlugin
+api-version: '1.21'
+description: Zapisuje ekwipunek graczy przy śmierci i pozwala go przywrócić z menu.
+commands:
+  backup:
+    description: Otwiera menu backupów śmierci graczy
+    usage: /backup [gracz]
+    permission: deathbackup.use
+permissions:
+  deathbackup.use:
+    description: Dostęp do /backup i przywracania itemów
+    default: op
