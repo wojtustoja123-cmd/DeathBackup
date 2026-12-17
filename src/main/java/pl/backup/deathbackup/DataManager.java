@@ -127,7 +127,7 @@ public class DataManager {
         if (s == null) return null;
         try {
             String b64 = s.getString("items", "");
-            ItemStack[] items = ItemStack.deserializeItemsAsBytes(Base64.getDecoder().decode(b64));
+            ItemStack[] items = ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(b64));
             DeathRecord r = new DeathRecord(id, s.getLong("time"), s.getString("world", "?"),
                     s.getDouble("x"), s.getDouble("y"), s.getDouble("z"),
                     s.getString("cause", "Nieznana"), s.getInt("level"), items);
