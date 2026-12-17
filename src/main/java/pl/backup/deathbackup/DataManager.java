@@ -4,6 +4,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 import java.io.File;
 import java.io.IOException;
@@ -30,6 +33,13 @@ public class DataManager {
     }
 
     public synchronized void saveDeath(UUID uuid, String playerName, DeathRecord r) {
+        ItemStack[] filtered = filter(r.items);
+        boolean any = false;
+        for (ItemStack i : filtered) {
+            if (i != null && !i.getType().isAir()) { any = true; break; }
+        }
+        if (!any) return; // nic do zapisania (np. same itemy z wykluczonych)
+
         File f = file(uuid);
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(f);
         cfg.set("name", playerName);
@@ -47,7 +57,7 @@ public class DataManager {
         cfg.set(path + ".cause", r.cause);
         cfg.set(path + ".level", r.level);
         cfg.set(path + ".restored", false);
-        cfg.set(path + ".items", Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(r.items)));
+        cfg.set(path + ".items", Base64.getEncoder().encodeToString(ItemStack.serializeItemsAsBytes(filtered)));
 
         // przycinanie najstarszych
         int max = Math.max(1, plugin.getConfig().getInt("max-deaths-per-player", 50));
@@ -127,7 +137,7 @@ public class DataManager {
         if (s == null) return null;
         try {
             String b64 = s.getString("items", "");
-            ItemStack[] items = ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(b64));
+            ItemStack[] items = filter(ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(b64)));
             DeathRecord r = new DeathRecord(id, s.getLong("time"), s.getString("world", "?"),
                     s.getDouble("x"), s.getDouble("y"), s.getDouble("z"),
                     s.getString("cause", "Nieznana"), s.getInt("level"), items);
@@ -146,5 +156,45 @@ public class DataManager {
         } catch (IOException e) {
             plugin.getLogger().severe("Blad zapisu " + f.getName() + ": " + e.getMessage());
         }
+    }
+
+    // ---------------------------------------------------------- filtr wykluczonych itemow
+
+    private List<String> keywords() {
+        if (!plugin.getConfig().contains("excluded-keywords")) return List.of("gem");
+        List<String> out = new ArrayList<>();
+        for (String k : plugin.getConfig().getStringList("excluded-keywords")) {
+            if (k != null && !k.isBlank()) out.add(k.toLowerCase(Locale.ROOT));
+        }
+        return out;
+    }
+
+    private static String plain(Component c) {
+        return c == null ? "" : PlainTextComponentSerializer.plainText().serialize(c);
+    }
+
+    private boolean isExcluded(ItemStack item, List<String> kw) {
+        if (item == null || item.getType().isAir() || kw.isEmpty()) return false;
+        StringBuilder sb = new StringBuilder(item.getType().name());
+        ItemMeta m = item.getItemMeta();
+        if (m != null) {
+            if (m.hasDisplayName()) sb.append(' ').append(plain(m.displayName()));
+            if (m.hasItemName()) sb.append(' ').append(plain(m.itemName()));
+        }
+        String name = sb.toString().toLowerCase(Locale.ROOT);
+        for (String k : kw) {
+            if (name.contains(k)) return true;
+        }
+        return false;
+    }
+
+    /** Zwraca kopie tablicy bez itemow, ktorych nazwa zawiera wykluczone slowo (domyslnie "gem"). */
+    private ItemStack[] filter(ItemStack[] in) {
+        List<String> kw = keywords();
+        ItemStack[] out = new ItemStack[in.length];
+        for (int i = 0; i < in.length; i++) {
+            out[i] = isExcluded(in[i], kw) ? null : in[i];
+        }
+        return out;
     }
 }
